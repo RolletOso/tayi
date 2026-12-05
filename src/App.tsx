@@ -67,6 +67,7 @@ export default function App() {
       .then((data) => {
         if (!active) return;
         setNetwork(data);
+        setVehicle(Object.keys(data.vehicleInfo)[0] || "Normal Bus");
         setNetworkState(data.stops.length > 0 && data.legs.length > 0 ? "live" : "empty");
       })
       .catch((error: unknown) => {
@@ -138,7 +139,7 @@ export default function App() {
           leg_id: leg.id,
           from_stop_id: leg.from,
           to_stop_id: leg.to,
-          vehicle_type_id: leg.vehicleTypeId ?? null,
+          vehicle_type_id: network?.vehicleIdsByName[vehicle] ?? (vehicle === leg.vehicle ? leg.vehicleTypeId ?? null : null),
           vehicle_name: leg.vehicle,
           amount: Number(amount),
           currency: "NGN",
@@ -238,7 +239,7 @@ export default function App() {
           : <><div className="style-picker"><div><SlidersHorizontal size={16} /><strong>Choose your trip style</strong></div><div className="style-options">{tripStyles.map((item) => <button key={item} className={style === item ? "active" : ""} onClick={() => setStyle(item)}>{item}</button>)}</div></div>
             <div className="routes-list">{trips.map((trip, index) => <button className="route-option" key={trip.id} onClick={() => setSelected(trip)}>
               <div className="route-option-top"><span className="route-tag">{index === 0 ? "Suggested route" : "Alternative route"}</span><span className="route-option-time"><Clock3 size={14} /> {formatMinutes(trip.minutes)}</span></div>
-              <div className="route-path">{trip.legs.map((leg, i) => <span key={leg.id + i}>{stops.find((s) => s.id === leg.start)?.name}{i < trip.legs.length - 1 && <i> → </i>}</span>)}<i> → </i><strong>{to}</strong></div>
+              <div className="route-path">{trip.legs.map((leg, i) => <span key={leg.id + i}>{activeStops.find((s) => s.id === leg.start)?.name}{i < trip.legs.length - 1 && <i> → </i>}</span>)}<i> → </i><strong>{to}</strong></div>
               <div className="route-option-bottom"><span>{trip.legs.map((leg) => leg.vehicle).join(" · ")}</span><strong>{trip.unpricedCount ? (trip.pricedFare[0] ? "Partial fare" : "Fare not published") : formatNaira(trip.pricedFare[0]) + "–" + formatNaira(trip.pricedFare[1])}</strong><ArrowRight size={16} /></div>
             </button>)}</div>
           </>}
@@ -297,7 +298,7 @@ export default function App() {
 
     {reportFor && currentReportLeg && <div className="modal-backdrop" onClick={() => setReportFor(null)}><div className="report-modal" onClick={(event) => event.stopPropagation()}>
       <div className="modal-head"><div><span className="section-kicker">HELP IMPROVE TAYI</span><h2>Report a fare</h2></div><button onClick={() => setReportFor(null)} aria-label="Close"><X size={19} /></button></div>
-      <p className="modal-route">{stops.find((s) => s.id === currentReportLeg.from)?.name} → {stops.find((s) => s.id === currentReportLeg.to)?.name}</p>
+      <p className="modal-route">{activeStops.find((s) => s.id === currentReportLeg.from)?.name} → {activeStops.find((s) => s.id === currentReportLeg.to)?.name}</p>
       <form onSubmit={submitReport}><label>Vehicle type</label><select value={vehicle} onChange={(e) => setVehicle(e.target.value as VehicleType)}>{Object.keys(activeVehicleInfo).map((item) => <option key={item} value={item}>{item}</option>)}</select>
         <label>How much did you pay? (₦)</label><input type="number" min="1" step="10" required value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="e.g. 300" />
         <label>Extra detail (optional)</label><textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="Time of day, direction or anything useful…" rows={3} />

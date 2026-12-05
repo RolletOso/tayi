@@ -55,6 +55,9 @@ function scoreLocationLabel(query: string, label: string): number {
       else if (labelWord.startsWith(queryWord)) best = Math.min(best, 1);
       else {
         const allowedDistance = Math.min(2, Math.max(1, Math.floor(queryWord.length * 0.25)));
+        const prefix = labelWord.slice(0, queryWord.length);
+        const distanceToPrefix = editDistance(queryWord, prefix);
+        if (distanceToPrefix <= allowedDistance) best = Math.min(best, 3 + distanceToPrefix);
         if (Math.abs(labelWord.length - queryWord.length) <= allowedDistance) {
           const distance = editDistance(queryWord, labelWord);
           if (distance <= allowedDistance) best = Math.min(best, 3 + distance);
@@ -104,8 +107,8 @@ function formatConfirmedDate(value: string): string {
 }
 
 export default function App() {
-  const [from, setFrom] = useState("Mile 1 Park");
-  const [to, setTo] = useState("UNIPORT");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
   const [style, setStyle] = useState("Cheapest");
   const [tab, setTab] = useState<Tab>("trip");
   const [searched, setSearched] = useState(false);
@@ -131,8 +134,8 @@ export default function App() {
         if (!active) return;
         setNetwork(data);
         setVehicle(Object.keys(data.vehicleInfo)[0] || "Normal Bus");
-        setFrom((current) => resolveAvailableStop(data.stops, current)?.name || data.stops[0]?.name || "");
-        setTo((current) => resolveAvailableStop(data.stops, current)?.name || data.stops[1]?.name || data.stops[0]?.name || "");
+        setFrom((current) => current ? resolveAvailableStop(data.stops, current)?.name || current : "");
+        setTo((current) => current ? resolveAvailableStop(data.stops, current)?.name || current : "");
         setNetworkState(data.stops.length > 0 ? "live" : "empty");
       })
       .catch((error: unknown) => {
@@ -163,14 +166,30 @@ export default function App() {
 
   function search(event: FormEvent) {
     event.preventDefault();
+    if (networkState === "loading") {
+      setNotice("Tayi is loading its live transport guide. Please try again shortly.");
+      return;
+    }
+    if (networkState === "empty") {
+      setNotice("Tayi is adding its first transport connections. Please check back shortly.");
+      return;
+    }
+    if (networkState === "error") {
+      setNotice("Tayi could not connect to the live transport guide. Please refresh and try again.");
+      return;
+    }
+    if (!origin || !destination) {
+      setNotice("Choose both locations from the suggestions. You can type just a few letters, even when you are unsure of the spelling.");
+      return;
+    }
+    if (origin.id === destination.id) {
+      setNotice("Choose two different places for your journey.");
+      return;
+    }
     setSelected(null);
+    setNotice("");
     setSearched(true);
-    if (networkState === "loading") setNotice("Tayi is loading its published transport network. Please try again shortly.");
-    else if (networkState === "empty") setNotice("No approved stops or route connections have been published yet. Check back after the admin adds transport data.");
-    else if (networkState === "error") setNotice("Tayi could not connect to the transport database. Please refresh and try again.");
-    else if (!origin || !destination) setNotice("Choose a recognised place from the suggestions.");
-    else if (origin.id === destination.id) setNotice("Choose two different places for your journey.");
-    else { setNotice(""); setTab("trip"); }
+    setTab("trip");
   }
 
   function swap() { setFrom(to); setTo(from); setSearched(false); setSelected(null); }

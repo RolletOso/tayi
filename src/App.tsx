@@ -200,7 +200,7 @@ export default function App() {
 
         {activeCategories.length > 0 && <section className="category-section"><div className="section-heading"><div><span className="section-kicker">EXPLORE BY TYPE</span><h2>What are you looking for?</h2></div></div>
           <div className="category-grid">{activeCategories.map((category) => <button className="category-card" key={category.label} onClick={() => { setTo(category.examples[0]); setNotice(category.examples[0] + " selected. Press Find my route to continue."); }}><span>{category.icon}</span><strong>{category.label}</strong><small>{category.examples[0]}</small></button>)}</div>
-        </section>
+        </section>}
 
         <section className="how-card"><span className="how-icon"><ShieldCheck size={21} /></span><div><strong>Travel with the latest guide</strong><p>{networkState === "error" ? "Live transport information is temporarily unavailable. Please try again later." : networkState === "empty" ? "We are adding more approved stops and connections. Check back as the guide expands." : "Use Tayi's live route guide to find your way. Fares and travel conditions may change; confirm details with transport operators before setting off."}</p></div><ArrowRight size={17} /></section>
       </>}

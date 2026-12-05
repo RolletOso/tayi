@@ -219,6 +219,9 @@ export default function App() {
             <datalist id="tayi-places">{activeStops.flatMap((stop) => [stop.name, ...stop.aliases]).map((label) => <option key={label} value={label} />)}</datalist>
             <button className="primary-button search-button" type="submit"><Search size={18} /> Find my route <ArrowRight size={17} /></button>
           </form>
+          {networkState === "loading" && <div className="inline-notice"><Info size={15} />Loading approved places, stops, routes and fares from Tayi…</div>}
+          {networkState === "empty" && <div className="inline-notice"><Info size={15} />Tayi's live database does not have approved transport stops and route connections yet. Add and approve them in Admin to make journeys searchable.</div>}
+          {networkState === "error" && <div className="inline-notice"><Info size={15} />The live transport database could not be reached. Refresh the page or try again later. Demo data is not being shown as live information.</div>}
           {notice && <div className="inline-notice"><Info size={15} />{notice}<button onClick={() => setNotice("")} aria-label="Dismiss"><X size={14} /></button></div>}
         </section>
 

@@ -95,8 +95,9 @@ export async function fetchLiveNetwork(db: SupabaseClient): Promise<LiveNetwork>
     if (!from || !to || !vehicle) return [];
 
     const candidates = faresByLegAndVehicle.get(`${row.id}:${row.vehicle_type_id}`) || [];
-    const sharedFare = candidates.filter((fare) => fare.fare_type === "shared_seat");
-    const selectedFares = sharedFare.length ? sharedFare : candidates;
+    // Rider-facing route estimates are for shared-seat transport. Do not
+    // silently show charter pricing as an ordinary passenger fare.
+    const selectedFares = candidates.filter((fare) => fare.fare_type === "shared_seat");
     const fare = selectedFares.length ? [
       Math.min(...selectedFares.map((item) => Number(item.min_amount))),
       Math.max(...selectedFares.map((item) => Number(item.max_amount)))

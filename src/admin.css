@@ -47,3 +47,15 @@
 .admin-brand{grid-column:1/-1;margin:0 6px 10px}.admin-nav-label,.admin-side-bottom{display:none}.admin-sidebar>button{font-size:10px;padding:9px 7px;gap:5px}
 .admin-sidebar>button svg{width:14px}.admin-main{padding:23px 14px}.admin-stats{grid-template-columns:repeat(2,1fr)}
 .admin-welcome{padding:20px}.admin-welcome h2{font-size:19px}.admin-form{grid-template-columns:1fr}.admin-top h1{font-size:24px}.admin-record{align-items:flex-start}.admin-actions{flex-wrap:wrap}}
+
+
+/* Form controls added for the live relational schema */
+.admin-form textarea{width:100%;min-height:82px;resize:vertical;border:1px solid #dce6ed;border-radius:9px;padding:11px 12px;background:#fbfdfe;color:#142d46;outline:none;font:inherit;font-size:12px}
+.admin-form textarea:focus{border-color:#287fb5}
+.admin-form .admin-check{display:flex;align-items:center;gap:9px;min-height:42px;padding:8px 0}
+.admin-form .admin-check input{width:17px;height:17px;accent-color:#287fb5}
+.admin-filter{width:100%;max-width:360px;margin:0 0 12px;border:1px solid #dce6ed;border-radius:9px;padding:10px 12px;background:#fbfdfe;color:#142d46;outline:none;font:inherit;font-size:12px}
+.admin-filter:focus{border-color:#287fb5}
+.admin-record>div:first-child{min-width:0}
+.admin-record strong{overflow-wrap:anywhere}
+@media(max-width:760px){.admin-sidebar{grid-template-columns:repeat(3,minmax(0,1fr))}.admin-record{flex-wrap:wrap}.admin-actions{margin-left:auto}}

@@ -4,29 +4,33 @@
 
 > People move better when local knowledge is shared.
 
-## Current build
+## Rider app
 
-The rider planner loads approved places, aliases, stops, route connections, vehicle types and fares directly from Supabase. It resolves familiar place names to linked transport stops, finds multi-leg journeys, displays route instructions, and shows when a fare or travel time is not yet published. Community fare submissions are sent to the database as pending reports for admin review.
+The rider planner reads approved places, aliases, stops, route connections, vehicle types and fares directly from the live Supabase database. It resolves familiar place names to linked transport stops, finds multi-leg journeys, and shows route instructions and fare estimates.
 
-When the Supabase environment variables are not configured, the app uses the original Port Harcourt demonstration network and labels it as sample data. Those sample routes, times and fares have not been field-verified and must not be relied on as current fares or verified travel advice.
+The rider app uses the live database only. If Supabase is unavailable, it displays a connection message rather than falling back to a demonstration network. Saved trips are not part of the rider experience.
+
+The initial Port Harcourt guide was seeded from the project's starter route information. It is editable by the Tayi administrator. Route descriptions, travel times and fares can change and should be checked against current local conditions. Fares without a confirmation date are shown as guide estimates that may vary.
+
+Community fare reports are stored as pending submissions. An administrator reviews each report and updates published fare information where appropriate; submissions do not change public fares automatically.
 
 ## Run locally
 
 Requirements: Node.js 22+ and npm.
 
-- npm install
-- npm run dev
-- npm run build
+- `npm install`
+- `npm run dev`
+- `npm run build`
 
 ## Backend
 
-The \`supabase\` folder contains the initial relational schema and seed. The rider app still runs in preview mode: saved trips and fare reports remain in this browser until the rider experience is connected to Supabase. Set \`VITE_SUPABASE_URL\` and \`VITE_SUPABASE_PUBLISHABLE_KEY\` in \`.env.local\` when ready. Never expose a service-role key or secret key in browser code.
+The `supabase` folder contains the relational schema and the Port Harcourt starter network seed. The rider app reads approved records using the Supabase publishable key and row-level security. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in `.env.local` for local development. Never expose a service-role key or secret key in browser code.
 
 ## Admin dashboard
 
-A secure admin control panel is available at \`/admin\`. See [ADMIN-SETUP.md](ADMIN-SETUP.md) for the one-time Supabase Auth and administrator allow-list setup. Administrators can manage vehicle types, places and aliases, stops, place-stop links, route connections and fares, and review community reports.
+A secure admin control panel is available at `/admin`. Sign in with the administrator's Supabase Auth account from any device. The same account can be used on a phone, tablet or computer. See [ADMIN-SETUP.md](ADMIN-SETUP.md) for setup instructions.
 
-**Note:** Admin updates are saved in Supabase, but the public rider journey planner still reads the sample data in \`src/data.ts\`. A separate rider-data integration is required before admin changes appear in public route searches.
+Administrators can manage vehicle types, places and aliases, stops, place-stop links, route connections and fares, and review community reports. Approved admin changes are loaded by the public rider planner from Supabase.
 
 ## Vehicle categories
 
@@ -40,9 +44,9 @@ A secure admin control panel is available at \`/admin\`. See [ADMIN-SETUP.md](AD
 ## Principles
 
 - Search places and landmarks, not only stop names.
-- Route search must not depend on every fare being known.
 - A missing fare is different from a missing connection.
-- Community reports stay pending until approved.
+- Route times and fares are guide information and may change; riders should confirm before boarding.
+- Community reports stay pending until an administrator reviews them.
 - Never show exact addresses or raw coordinates to riders.
 - Keep city datasets separate from app logic.
 

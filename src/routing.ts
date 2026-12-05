@@ -1,7 +1,6 @@
-import { legs } from "./data";
 import type { Leg, RouteLeg, Trip } from "./types";
 
-function neighbours(stopId: string, networkLegs: Leg[] = legs): RouteLeg[] {
+function neighbours(stopId: string, networkLegs: Leg[]): RouteLeg[] {
   const out: RouteLeg[] = [];
   for (const leg of networkLegs) {
     if (leg.from === stopId) out.push({ ...leg, direction: "forward", start: leg.from, end: leg.to });
@@ -10,7 +9,7 @@ function neighbours(stopId: string, networkLegs: Leg[] = legs): RouteLeg[] {
   return out;
 }
 
-export function findTrips(from: string, to: string, networkLegs: Leg[] = legs): Trip[] {
+export function findTrips(from: string, to: string, networkLegs: Leg[]): Trip[] {
   if (from === to) return [];
   const queue: { at: string; route: RouteLeg[]; visited: Set<string> }[] = [
     { at: from, route: [], visited: new Set([from]) }

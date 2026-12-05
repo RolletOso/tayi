@@ -1,18 +1,15 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, ArrowUpDown, Bookmark, Bus, Check, Clock3, Compass, Info, MapPin, Navigation, Plus, Search, ShieldCheck, SlidersHorizontal, X } from "lucide-react";
-import { categories as sampleCategories, formatNaira, legs as sampleLegs, stops as sampleStops, vehicleInfo as sampleVehicleInfo } from "./data";
+import { ArrowLeft, ArrowRight, ArrowUpDown, Bus, Check, Clock3, Compass, Info, MapPin, Navigation, Plus, Search, ShieldCheck, SlidersHorizontal, X } from "lucide-react";
 import { fetchLiveNetwork, type LiveNetwork } from "./liveData";
 import { supabase } from "./supabaseClient";
 import { findTrips, rankTrips } from "./routing";
 import type { Stop, Trip, VehicleType } from "./types";
 
-type Tab = "trip" | "fares" | "saved";
-type FareReport = { legId: string; amount: string; vehicle: VehicleType; note: string; at: string };
+type Tab = "trip" | "fares";
 const tripStyles = ["Cheapest", "Fastest", "Fewest changes", "Easiest for visitors", "Better at night"];
-const popular = ["UNIPORT", "Mile 1 Park", "Rumuokoro", "Choba", "Garrison", "Waterlines"];
 
-function readSaved<T>(key: string, fallback: T): T {
-  try { const value = localStorage.getItem(key); return value ? JSON.parse(value) as T : fallback; } catch { return fallback; }
+function formatNaira(value: number): string {
+  return "₦" + Math.round(value).toLocaleString("en-NG");
 }
 
 function resolveAvailableStop(availableStops: Stop[], value: string): Stop | undefined {
@@ -46,20 +43,18 @@ export default function App() {
   const [searched, setSearched] = useState(false);
   const [selected, setSelected] = useState<Trip | null>(null);
   const [notice, setNotice] = useState("");
-  const [saved, setSaved] = useState<string[]>(() => readSaved<string[]>("tayi-saved", []));
-  const [reports, setReports] = useState<FareReport[]>(() => readSaved<FareReport[]>("tayi-reports", []));
   const [reportFor, setReportFor] = useState<string | null>(null);
   const [amount, setAmount] = useState("");
   const [vehicle, setVehicle] = useState<VehicleType>("Normal Bus");
   const [note, setNote] = useState("");
   const [network, setNetwork] = useState<LiveNetwork | null>(null);
-  const [networkState, setNetworkState] = useState<"loading" | "live" | "empty" | "fallback" | "error">(
-    supabase ? "loading" : "fallback"
+  const [networkState, setNetworkState] = useState<"loading" | "live" | "empty" | "error">(
+    supabase ? "loading" : "error"
   );
 
   useEffect(() => {
     if (!supabase) {
-      setNetworkState("fallback");
+      setNetworkState("error");
       return;
     }
     let active = true;
@@ -80,18 +75,16 @@ export default function App() {
     return () => { active = false; };
   }, []);
 
-  const activeStops = network ? network.stops : supabase ? [] : sampleStops;
-  const activeLegs = network ? network.legs : supabase ? [] : sampleLegs;
-  const activeVehicleInfo = network ? network.vehicleInfo : supabase ? {} : sampleVehicleInfo;
-  const activeCategories = network ? network.categories : supabase ? [] : sampleCategories;
-  const activePopular = activeStops.length ? activeStops.slice(0, 6).map((stop) => stop.name) : supabase ? [] : popular;
-  const isSample = networkState === "fallback";
+  const activeStops = network?.stops ?? [];
+  const activeLegs = network?.legs ?? [];
+  const activeVehicleInfo = network?.vehicleInfo ?? {};
+  const activeCategories = network?.categories ?? [];
+  const activePopular = activeStops.slice(0, 6).map((stop) => stop.name);
   const isLive = networkState === "live" || networkState === "empty";
   const sourceLabel =
-    networkState === "loading" ? "Loading transport data" :
-    networkState === "live" ? "Live network" :
-    networkState === "empty" ? "Admin data needed" :
-    networkState === "error" ? "Network unavailable" : "Sample data";
+    networkState === "loading" ? "Loading live guide" :
+    networkState === "live" ? "Live guide" :
+    networkState === "empty" ? "Guide being updated" : "Database unavailable";
 
   const origin = resolveAvailableStop(activeStops, from);
   const destination = resolveAvailableStop(activeStops, to);
@@ -114,13 +107,6 @@ export default function App() {
 
   function swap() { setFrom(to); setTo(from); setSearched(false); setSelected(null); }
 
-  function saveTrip(trip: Trip) {
-    const next = saved.includes(trip.id) ? saved.filter((id) => id !== trip.id) : [...saved, trip.id];
-    setSaved(next);
-    localStorage.setItem("tayi-saved", JSON.stringify(next));
-    setNotice(next.includes(trip.id) ? "Journey saved on this device." : "Journey removed from saved trips.");
-  }
-
   function openReport(id: string) {
     const leg = activeLegs.find((item) => item.id === id);
     if (!leg) return;
@@ -142,7 +128,7 @@ export default function App() {
           from_stop_id: leg.from,
           to_stop_id: leg.to,
           vehicle_type_id: network?.vehicleIdsByName[vehicle] ?? (vehicle === leg.vehicle ? leg.vehicleTypeId ?? null : null),
-          vehicle_name: leg.vehicle,
+          vehicle_name: vehicle,
           amount: Number(amount),
           currency: "NGN",
           note: note.trim(),
@@ -156,24 +142,12 @@ export default function App() {
       setReportFor(null);
       setAmount("");
       setNote("");
-      setNotice("Thanks. Your fare report has been sent to Tayi for review. It will only appear publicly after approval.");
+      setNotice("Thanks. Your report is in Tayi's review queue. An admin will check it and update the public guide where appropriate.");
       return;
     }
 
-    const next = [{ legId: reportFor, amount, vehicle, note, at: new Date().toISOString() }, ...reports];
-    setReports(next);
-    localStorage.setItem("tayi-reports", JSON.stringify(next));
-    setReportFor(null);
-    setNotice("Preview report saved on this device only. It has not been sent to Tayi.");
+    setNotice("Tayi could not submit this report because the live database is unavailable. Please try again later.");
   }
-
-  const savedTrips = useMemo(() => {
-    const found = new Map<string, Trip>();
-    for (const a of activeStops) for (const b of activeStops) {
-      for (const trip of findTrips(a.id, b.id, activeLegs)) if (saved.includes(trip.id)) found.set(trip.id, trip);
-    }
-    return [...found.values()];
-  }, [saved, activeStops, activeLegs]);
 
   const currentReportLeg = activeLegs.find((leg) => leg.id === reportFor);
 
@@ -187,18 +161,12 @@ export default function App() {
     );
   }
 
-  function openSaved(trip: Trip) {
-    setFrom(activeStops.find((s) => s.id === trip.from)?.name ?? trip.from);
-    setTo(activeStops.find((s) => s.id === trip.to)?.name ?? trip.to);
-    setSelected(trip); setSearched(false); setTab("trip");
-  }
-
   return <div className="app-shell">
     <header className="topbar">
       <button className="brand" onClick={() => { setTab("trip"); setSelected(null); }} aria-label="Tayi home">
         <span className="brand-mark"><Compass size={21} /></span><span>Tayi<span className="brand-dot">.</span></span>
       </button>
-      <div className="topbar-right"><span className="city-label"><MapPin size={14} /> Port Harcourt</span><span className="sample-label"><i /> {sourceLabel}</span></div>
+      <div className="topbar-right"><span className="city-label"><MapPin size={14} /> Port Harcourt</span><span className="live-label"><i /> {sourceLabel}</span></div>
     </header>
 
     <main className="main-content">
@@ -209,6 +177,7 @@ export default function App() {
         </section>
 
         <section className="search-panel">
+          <div className="data-note live-guide-note"><Info size={17} /><span>Information in this guide is maintained live by Tayi and may change. Fares and travel conditions can vary, so please confirm before boarding.</span></div>
           <div className="search-heading"><div><span className="section-kicker">START A JOURNEY</span><h2>Where are you heading?</h2></div><span className="step-count">01 <small>/ 02</small></span></div>
           <form onSubmit={search}>
             <div className="location-fields">
@@ -219,21 +188,21 @@ export default function App() {
             <datalist id="tayi-places">{activeStops.flatMap((stop) => [stop.name, ...stop.aliases]).map((label) => <option key={label} value={label} />)}</datalist>
             <button className="primary-button search-button" type="submit"><Search size={18} /> Find my route <ArrowRight size={17} /></button>
           </form>
-          {networkState === "loading" && <div className="inline-notice"><Info size={15} />Loading approved places, stops, routes and fares from Tayi…</div>}
-          {networkState === "empty" && <div className="inline-notice"><Info size={15} />Tayi's live database does not have approved transport stops and route connections yet. Add and approve them in Admin to make journeys searchable.</div>}
-          {networkState === "error" && <div className="inline-notice"><Info size={15} />The live transport database could not be reached. Refresh the page or try again later. Demo data is not being shown as live information.</div>}
+          {networkState === "loading" && <div className="inline-notice"><Info size={15} />Loading places, stops, routes and fares from Tayi's live guide…</div>}
+          {networkState === "empty" && <div className="inline-notice"><Info size={15} />There are no approved transport stops or route connections in the live guide yet. Add and approve them in Admin to make journeys searchable.</div>}
+          {networkState === "error" && <div className="inline-notice"><Info size={15} />The live transport database could not be reached. Refresh the page or try again later. No sample data is shown.</div>}
           {notice && <div className="inline-notice"><Info size={15} />{notice}<button onClick={() => setNotice("")} aria-label="Dismiss"><X size={14} /></button></div>}
         </section>
 
-        <section className="popular-section"><div className="section-heading"><div><span className="section-kicker">QUICK PICKS</span><h2>Popular places</h2></div><span className="muted-small">Around Port Harcourt</span></div>
+        {activePopular.length > 0 && <section className="popular-section"><div className="section-heading"><div><span className="section-kicker">QUICK PICKS</span><h2>Popular places</h2></div><span className="muted-small">Around Port Harcourt</span></div>
           <div className="popular-grid">{activePopular.map((place, i) => <button className="popular-place" key={place} onClick={() => { setTo(place); setNotice(""); }}><span className={"popular-icon icon-" + (i % 6)}>{["🎓", "🚌", "📍", "🏙️", "🚏", "🏘️"][i]}</span><span>{place}</span><ArrowUpDown size={13} className="place-arrow" /></button>)}</div>
-        </section>
+        </section>}
 
-        <section className="category-section"><div className="section-heading"><div><span className="section-kicker">EXPLORE BY TYPE</span><h2>What are you looking for?</h2></div></div>
+        {activeCategories.length > 0 && <section className="category-section"><div className="section-heading"><div><span className="section-kicker">EXPLORE BY TYPE</span><h2>What are you looking for?</h2></div></div>
           <div className="category-grid">{activeCategories.map((category) => <button className="category-card" key={category.label} onClick={() => { setTo(category.examples[0]); setNotice(category.examples[0] + " selected. Press Find my route to continue."); }}><span>{category.icon}</span><strong>{category.label}</strong><small>{category.examples[0]}</small></button>)}</div>
-        </section>
+        </section>}
 
-        <section className="how-card"><span className="how-icon"><ShieldCheck size={21} /></span><div><strong>Built around how people actually move</strong><p>{isSample ? "This preview uses clearly labelled demonstration data." : networkState === "empty" ? "Transport routes are not published yet. The Tayi admin can add and approve places, stops, and connections." : networkState === "error" ? "The live network is temporarily unavailable. Please try again later." : "Routes and approved fares are loaded from Tayi's live transport database. Community submissions are reviewed before publication."}</p></div><ArrowRight size={17} /></section>
+        <section className="how-card"><span className="how-icon"><ShieldCheck size={21} /></span><div><strong>Travel with the latest guide</strong><p>{networkState === "error" ? "Live transport information is temporarily unavailable. Please try again later." : networkState === "empty" ? "We are adding more approved stops and connections. Check back as the guide expands." : "Use Tayi's live route guide to find your way. Fares and travel conditions may change; confirm details with transport operators before setting off."}</p></div><ArrowRight size={17} /></section>
       </>}
 
       {tab === "trip" && searched && !selected && <section className="results-view">
@@ -253,14 +222,14 @@ export default function App() {
 
       {tab === "trip" && selected && <section className="results-view">
         <button className="back-link" onClick={() => setSelected(null)}><ArrowLeft size={16} /> Back to routes</button>
-        <div className="result-title-row"><div><span className="section-kicker">YOUR JOURNEY</span><h1>{from} <span>to</span><br />{to}</h1></div><span className="sample-label"><i /> {sourceLabel}</span></div>
+        <div className="result-title-row"><div><span className="section-kicker">YOUR JOURNEY</span><h1>{from} <span>to</span><br />{to}</h1></div><span className="live-label"><i /> {sourceLabel}</span></div>
         <div className="journey-summary">
           <Summary icon={<Clock3 size={17} />} value={formatMinutes(selected.minutes)} label="Travel time" />
           <Summary icon={<Bus size={17} />} value={selected.legs.length + " rides"} label={selected.changes + " change" + (selected.changes === 1 ? "" : "s")} />
           <Summary icon={<span className="naira-symbol">₦</span>} value={selected.unpricedCount ? "Partial fare" : formatNaira(selected.pricedFare[0]) + "–" + formatNaira(selected.pricedFare[1])} label={selected.unpricedCount ? selected.unpricedCount + " price needed" : "Estimated total"} />
         </div>
         {selected.unpricedCount > 0 && <div className="fare-warning"><Info size={18} /><div><strong>Some fares are not confirmed yet</strong><p>This route is still shown. The amount above only covers priced legs, so your full journey cost is not available yet.</p></div></div>}
-        <div className="timeline-heading"><div><span className="section-kicker">STEP BY STEP</span><h2>Your route</h2></div><button className="save-button" onClick={() => saveTrip(selected)}><Bookmark size={15} fill={saved.includes(selected.id) ? "currentColor" : "none"} />{saved.includes(selected.id) ? "Saved" : "Save trip"}</button></div>
+        <div className="timeline-heading"><div><span className="section-kicker">STEP BY STEP</span><h2>Your route</h2></div></div>
         <div className="timeline">{selected.legs.map((leg, index) => {
           const reverse = leg.direction === "reverse";
           const startName = activeStops.find((s) => s.id === leg.start)?.name ?? leg.start;
@@ -273,7 +242,7 @@ export default function App() {
               <Instruction label="Look for" value={reverse ? "Vehicles heading towards " + startName : leg.heading} />
               <Instruction label="Drop at" value={reverse ? leg.boardAt : leg.dropAt} />
               <div className="landmark-line"><MapPin size={13} />{leg.landmarks.join(" → ")}</div>
-              <div className="leg-bottom"><div>{leg.fare ? <><strong className="fare-value">{formatNaira(leg.fare[0])}–{formatNaira(leg.fare[1])}</strong><small>{isSample ? "Sample fare range · Not verified" : leg.lastConfirmed ? "Last confirmed " + formatConfirmedDate(leg.lastConfirmed) : "Approved public fare"}</small></> : <><strong className="unknown-fare">Price needed</strong><small>Help riders by reporting what you paid</small></>}</div><button className="contribute-button" onClick={() => openReport(leg.id)}><Plus size={14} /> Report fare</button></div>
+              <div className="leg-bottom"><div>{leg.fare ? <><strong className="fare-value">{formatNaira(leg.fare[0])}–{formatNaira(leg.fare[1])}</strong><small>{leg.lastConfirmed ? "Last confirmed " + formatConfirmedDate(leg.lastConfirmed) : "Guide estimate · may vary"}</small></> : <><strong className="unknown-fare">Price needed</strong><small>Help riders by reporting what you paid</small></>}</div><button className="contribute-button" onClick={() => openReport(leg.id)}><Plus size={14} /> Report fare</button></div>
             </div>
           </article>;
         })}</div>
@@ -282,22 +251,16 @@ export default function App() {
         {notice && <div className="inline-notice"><Info size={15} />{notice}<button onClick={() => setNotice("")}><X size={14} /></button></div>}
       </section>}
 
-      {tab === "fares" && <section className="subpage"><span className="section-kicker">COMMUNITY FARE GUIDE</span><h1>Fare <em>check.</em></h1><p className="subpage-intro">Approved fare ranges from Tayi's transport database. Community submissions are checked by the admin before they appear here.</p>
-        {isSample && <div className="data-note"><Info size={17} /><span>These values are unverified sample data for the preview. Do not rely on them as actual fares.</span></div>}
-        {activeLegs.length ? <div className="fare-table">{activeLegs.map((leg) => <div className="fare-row" key={leg.id}><div><strong>{activeStops.find((s) => s.id === leg.from)?.name} → {activeStops.find((s) => s.id === leg.to)?.name}</strong><small>{leg.vehicle} · {activeVehicleInfo[leg.vehicle] || "Passenger capacity not specified"}</small></div><div className="fare-row-price">{leg.fare ? <><strong>{formatNaira(leg.fare[0])}–{formatNaira(leg.fare[1])}</strong><small>{isSample ? "Sample only" : leg.lastConfirmed ? "Confirmed " + formatConfirmedDate(leg.lastConfirmed) : "Approved fare"}</small></> : <><strong className="unknown-fare">Price needed</strong><small>Not yet supplied</small></>}</div><button onClick={() => openReport(leg.id)} aria-label="Report fare"><Plus size={16} /></button></div>)}</div> : <Empty title={networkState === "empty" ? "No published fares yet" : "No fares available"} text={networkState === "empty" ? "The admin has not published route connections or fares yet." : "Published fare information will appear here when available."} />}
+      {tab === "fares" && <section className="subpage"><span className="section-kicker">LIVE FARE GUIDE</span><h1>Fare <em>check.</em></h1><p className="subpage-intro">Use the current fare guide to estimate what a journey may cost. Fares can change by time, demand and operator; confirm the amount before boarding.</p>
+        <div className="data-note"><Info size={17} /><span>Guide fares are maintained in Tayi's live database and may not reflect every operator's current price. Help keep them up to date by reporting what you paid.</span></div>
+        {activeLegs.length ? <div className="fare-table">{activeLegs.map((leg) => <div className="fare-row" key={leg.id}><div><strong>{activeStops.find((s) => s.id === leg.from)?.name} → {activeStops.find((s) => s.id === leg.to)?.name}</strong><small>{leg.vehicle} · {activeVehicleInfo[leg.vehicle] || "Passenger capacity not specified"}</small></div><div className="fare-row-price">{leg.fare ? <><strong>{formatNaira(leg.fare[0])}–{formatNaira(leg.fare[1])}</strong><small>{leg.lastConfirmed ? "Confirmed " + formatConfirmedDate(leg.lastConfirmed) : "Guide amount · may vary"}</small></> : <><strong className="unknown-fare">Price needed</strong><small>Not yet supplied</small></>}</div><button onClick={() => openReport(leg.id)} aria-label="Report fare"><Plus size={16} /></button></div>)}</div> : <Empty title="No published fares yet" text="Fare information will appear here as approved route connections and fares are added." />}
       </section>}
 
-      {tab === "saved" && <section className="subpage"><span className="section-kicker">YOUR SHORTLIST</span><h1>Saved <em>trips.</em></h1><p className="subpage-intro">Your saved journeys stay on this device for quick access.</p>
-        {savedTrips.length ? <div className="routes-list">{savedTrips.map((trip) => <button className="route-option" key={trip.id} onClick={() => openSaved(trip)}><div className="route-option-top"><span className="route-tag">Saved</span><span className="route-option-time"><Clock3 size={14} /> {formatMinutes(trip.minutes)}</span></div><div className="route-path">{activeStops.find((s) => s.id === trip.from)?.name} <i>→</i> <strong>{activeStops.find((s) => s.id === trip.to)?.name}</strong></div><div className="route-option-bottom"><span>{trip.legs.length} rides</span><strong>Open trip</strong><ArrowRight size={16} /></div></button>)}</div>
-          : <Empty title="No saved trips yet" text="Search for a journey and tap Save trip to keep it here." action={() => setTab("trip")} />}
-        <div className="local-report-count">{reports.length} preview fare report{reports.length === 1 ? "" : "s"} saved on this device.</div>
-      </section>}
     </main>
 
     <footer className="bottom-nav">
       <button className={tab === "trip" ? "selected" : ""} onClick={() => { setTab("trip"); setSelected(null); setSearched(false); }}><Compass size={19} /><span>Journey</span></button>
       <button className={tab === "fares" ? "selected" : ""} onClick={() => { setTab("fares"); setSelected(null); }}><SlidersHorizontal size={19} /><span>Fare check</span></button>
-      <button className={tab === "saved" ? "selected" : ""} onClick={() => { setTab("saved"); setSelected(null); }}><Bookmark size={19} /><span>Saved</span></button>
     </footer>
     <div className="desktop-footer">Tayi helps you navigate local transport. <span>People move better when local knowledge is shared.</span></div>
 
@@ -307,7 +270,7 @@ export default function App() {
       <form onSubmit={submitReport}><label>Vehicle type</label><select value={vehicle} onChange={(e) => setVehicle(e.target.value as VehicleType)}>{Object.keys(activeVehicleInfo).map((item) => <option key={item} value={item}>{item}</option>)}</select>
         <label>How much did you pay? (₦)</label><input type="number" min="1" step="10" required value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="e.g. 300" />
         <label>Extra detail (optional)</label><textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="Time of day, direction or anything useful…" rows={3} />
-        <div className="modal-note"><Info size={15} />{isLive ? "Reports are sent to Tayi for admin review. They will not appear publicly until approved." : "Preview mode: reports are saved only in this browser and are not sent to Tayi."}</div>
+        <div className="modal-note"><Info size={15} />Your report goes to Tayi's review queue. The admin checks it and updates the public fare where appropriate.</div>
         <button className="primary-button full-button" type="submit"><Check size={17} /> Save fare report</button>
       </form>
     </div></div>}

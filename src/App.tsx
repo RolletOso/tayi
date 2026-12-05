@@ -402,7 +402,7 @@ function LocationAutocomplete({
   onSelect: (stop: Stop) => void;
 }) {
   const [isOpen, setIsOpen] = useState(false);
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [activeIndex, setActiveIndex] = useState(-1);
   const suggestions = useMemo(() => getLocationSuggestions(stops, value), [stops, value]);
   const showDropdown = isOpen && value.trim().length >= 2;
 
@@ -410,14 +410,14 @@ function LocationAutocomplete({
     if (event.key === "ArrowDown" && suggestions.length) {
       event.preventDefault();
       setIsOpen(true);
-      setActiveIndex((current) => Math.min(current + 1, suggestions.length - 1));
+      setActiveIndex((current) => Math.min(current < 0 ? 0 : current + 1, suggestions.length - 1));
     } else if (event.key === "ArrowUp" && suggestions.length) {
       event.preventDefault();
       setIsOpen(true);
-      setActiveIndex((current) => Math.max(current - 1, 0));
+      setActiveIndex((current) => Math.max(current < 0 ? 0 : current - 1, 0));
     } else if (event.key === "Enter" && showDropdown && suggestions.length) {
       event.preventDefault();
-      onSelect(suggestions[Math.min(activeIndex, suggestions.length - 1)].stop);
+      onSelect(suggestions[activeIndex >= 0 ? Math.min(activeIndex, suggestions.length - 1) : 0].stop);
       setIsOpen(false);
     } else if (event.key === "Escape") {
       setIsOpen(false);
@@ -436,11 +436,11 @@ function LocationAutocomplete({
         aria-autocomplete="list"
         aria-expanded={showDropdown && suggestions.length > 0}
         aria-controls={`${id}-suggestions`}
-        aria-activedescendant={showDropdown && suggestions[activeIndex] ? `${id}-option-${suggestions[activeIndex].stop.id}` : undefined}
+        aria-activedescendant={showDropdown && activeIndex >= 0 && suggestions[activeIndex] ? `${id}-option-${suggestions[activeIndex].stop.id}` : undefined}
         autoComplete="off"
         value={value}
         onFocus={() => setIsOpen(true)}
-        onChange={(event) => { onChange(event.target.value); setActiveIndex(0); setIsOpen(true); }}
+        onChange={(event) => { onChange(event.target.value); setActiveIndex(-1); setIsOpen(true); }}
         onKeyDown={handleKeyDown}
         placeholder={placeholder}
       />

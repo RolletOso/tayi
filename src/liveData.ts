@@ -6,6 +6,7 @@ export type LiveNetwork = {
   stops: Stop[];
   legs: Leg[];
   vehicleInfo: Record<string, string>;
+  vehicleIdsByName: Record<string, string>;
   categories: LiveCategory[];
 };
 
@@ -69,6 +70,7 @@ export async function fetchLiveNetwork(db: SupabaseClient): Promise<LiveNetwork>
   const stopsById = new Map(stops.map((stop) => [stop.id, stop]));
   const vehiclesById = new Map(vehicleRows.map((vehicle) => [String(vehicle.id), String(vehicle.name)]));
   const vehicleInfo: Record<string, string> = {};
+  const vehicleIdsByName: Record<string, string> = {};
   for (const vehicle of vehicleRows) {
     const min = vehicle.min_capacity;
     const max = vehicle.max_capacity;
@@ -76,6 +78,7 @@ export async function fetchLiveNetwork(db: SupabaseClient): Promise<LiveNetwork>
       min == null && max == null ? "Passenger capacity not specified" :
       min === max ? `${min} passengers` :
       `${min ?? "?"}–${max ?? "?"} passengers`;
+    vehicleIdsByName[String(vehicle.name)] = String(vehicle.id);
   }
 
   const faresByLegAndVehicle = new Map<string, Row[]>();
@@ -138,5 +141,5 @@ export async function fetchLiveNetwork(db: SupabaseClient): Promise<LiveNetwork>
     examples: examples.slice(0, 3)
   }));
 
-  return { stops, legs, vehicleInfo, categories };
+  return { stops, legs, vehicleInfo, vehicleIdsByName, categories };
 }

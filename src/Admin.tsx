@@ -91,7 +91,7 @@ export default function Admin() {
 
       if (section === "overview") {
         const tables = ["cities", "vehicle_types", "places", "stops", "place_stops", "legs", "fares", "reports"];
-        const results = await Promise.all(tables.map(table => db!.from(table).select("id", { count: "exact", head: true })));
+        const results = await Promise.all(tables.map(table => db!.from(table).select("*", { count: "exact", head: true })));
         const failed = results.find(result => result.error);
         if (failed?.error) throw failed.error;
         setCounts(Object.fromEntries(tables.map((table, index) => [table, results[index].count || 0])));

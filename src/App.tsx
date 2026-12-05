@@ -68,7 +68,9 @@ export default function App() {
         if (!active) return;
         setNetwork(data);
         setVehicle(Object.keys(data.vehicleInfo)[0] || "Normal Bus");
-        setNetworkState(data.stops.length > 0 && data.legs.length > 0 ? "live" : "empty");
+        setFrom((current) => resolveAvailableStop(data.stops, current)?.name || data.stops[0]?.name || "");
+        setTo((current) => resolveAvailableStop(data.stops, current)?.name || data.stops[1]?.name || data.stops[0]?.name || "");
+        setNetworkState(data.stops.length > 0 ? "live" : "empty");
       })
       .catch((error: unknown) => {
         if (!active) return;

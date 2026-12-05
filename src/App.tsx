@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, ArrowUpDown, Bus, Check, Clock3, Compass, Info, MapPin, Navigation, Plus, Search, ShieldCheck, SlidersHorizontal, X } from "lucide-react";
 import { fetchLiveNetwork, type LiveNetwork } from "./liveData";
 import { supabase } from "./supabaseClient";
@@ -12,16 +12,85 @@ function formatNaira(value: number): string {
   return "₦" + Math.round(value).toLocaleString("en-NG");
 }
 
+function normalizeLocation(value: string): string {
+  return value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+}
+function editDistance(left: string, right: string): number {
+  const previous = Array.from({ length: right.length + 1 }, (_, index) => index);
+  for (let row = 1; row <= left.length; row += 1) {
+    let diagonal = previous[0];
+    previous[0] = row;
+    for (let column = 1; column <= right.length; column += 1) {
+      const above = previous[column];
+      previous[column] = Math.min(
+        previous[column] + 1,
+        previous[column - 1] + 1,
+        diagonal + (left[row - 1] === right[column - 1] ? 0 : 1)
+      );
+      diagonal = above;
+    }
+  }
+  return previous[right.length];
+}
+
+type LocationSuggestion = { stop: Stop; score: number; matchedLabel: string };
+
+function scoreLocationLabel(query: string, label: string): number {
+  const normalized = normalizeLocation(label);
+  if (!normalized) return Number.POSITIVE_INFINITY;
+  if (normalized === query) return 0;
+  if (normalized.startsWith(query)) return 1;
+  if (normalized.includes(query)) return 2;
+
+  const queryWords = query.split(" ");
+  const labelWords = normalized.split(" ");
+  let total = 0;
+  for (const queryWord of queryWords) {
+    let best = Number.POSITIVE_INFINITY;
+    for (const labelWord of labelWords) {
+      if (labelWord === queryWord) best = Math.min(best, 0);
+      else if (labelWord.startsWith(queryWord)) best = Math.min(best, 1);
+      else {
+        const allowedDistance = Math.min(2, Math.max(1, Math.floor(queryWord.length * 0.25)));
+        const prefix = labelWord.slice(0, queryWord.length);
+        const distanceToPrefix = editDistance(queryWord, prefix);
+        if (distanceToPrefix <= allowedDistance) best = Math.min(best, 3 + distanceToPrefix);
+        if (Math.abs(labelWord.length - queryWord.length) <= allowedDistance) {
+          const distance = editDistance(queryWord, labelWord);
+          if (distance <= allowedDistance) best = Math.min(best, 3 + distance);
+        }
+      }
+    }
+    if (!Number.isFinite(best)) return Number.POSITIVE_INFINITY;
+    total += best;
+  }
+  return 4 + total;
+}
+
+function getLocationSuggestions(availableStops: Stop[], value: string): LocationSuggestion[] {
+  const query = normalizeLocation(value);
+  if (query.length < 2) return [];
+  return availableStops
+    .map((stop) => {
+      const labels = [stop.name, ...stop.aliases];
+      const best = labels
+        .map((matchedLabel) => ({ matchedLabel, score: scoreLocationLabel(query, matchedLabel) }))
+        .sort((a, b) => a.score - b.score)[0];
+      return { stop, ...best };
+    })
+    .filter((item) => Number.isFinite(item.score))
+    .sort((a, b) => a.score - b.score || a.stop.name.localeCompare(b.stop.name))
+    .slice(0, 7);
+}
+
 function resolveAvailableStop(availableStops: Stop[], value: string): Stop | undefined {
-  const query = value.trim().toLowerCase().replace(/\s+/g, " ");
-  if (!query) return undefined;
-  return availableStops.find((stop) =>
-    [stop.name, ...stop.aliases].some((label) => label.toLowerCase() === query)
-  ) ?? availableStops.find((stop) =>
-    [stop.name, ...stop.aliases].some((label) =>
-      label.toLowerCase().includes(query) || query.includes(label.toLowerCase())
-    )
-  );
+  const suggestions = getLocationSuggestions(availableStops, value);
+  if (!suggestions.length) return undefined;
+  const [best, second] = suggestions;
+  // Accept a typo automatically only when the best match is clearly distinct.
+  if (best.score <= 2 || !second || second.score - best.score >= 2) return best.stop;
+  return undefined;
 }
 
 function formatMinutes(range: [number | null, number | null]): string {
@@ -36,8 +105,8 @@ function formatConfirmedDate(value: string): string {
 }
 
 export default function App() {
-  const [from, setFrom] = useState("Mile 1 Park");
-  const [to, setTo] = useState("UNIPORT");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
   const [style, setStyle] = useState("Cheapest");
   const [tab, setTab] = useState<Tab>("trip");
   const [searched, setSearched] = useState(false);
@@ -63,8 +132,8 @@ export default function App() {
         if (!active) return;
         setNetwork(data);
         setVehicle(Object.keys(data.vehicleInfo)[0] || "Normal Bus");
-        setFrom((current) => resolveAvailableStop(data.stops, current)?.name || data.stops[0]?.name || "");
-        setTo((current) => resolveAvailableStop(data.stops, current)?.name || data.stops[1]?.name || data.stops[0]?.name || "");
+        setFrom((current) => current ? resolveAvailableStop(data.stops, current)?.name || current : "");
+        setTo((current) => current ? resolveAvailableStop(data.stops, current)?.name || current : "");
         setNetworkState(data.stops.length > 0 ? "live" : "empty");
       })
       .catch((error: unknown) => {
@@ -95,14 +164,30 @@ export default function App() {
 
   function search(event: FormEvent) {
     event.preventDefault();
+    if (networkState === "loading") {
+      setNotice("Tayi is loading its live transport guide. Please try again shortly.");
+      return;
+    }
+    if (networkState === "empty") {
+      setNotice("Tayi is adding its first transport connections. Please check back shortly.");
+      return;
+    }
+    if (networkState === "error") {
+      setNotice("Tayi could not connect to the live transport guide. Please refresh and try again.");
+      return;
+    }
+    if (!origin || !destination) {
+      setNotice("Choose both locations from the suggestions. You can type just a few letters, even when you are unsure of the spelling.");
+      return;
+    }
+    if (origin.id === destination.id) {
+      setNotice("Choose two different places for your journey.");
+      return;
+    }
     setSelected(null);
+    setNotice("");
     setSearched(true);
-    if (networkState === "loading") setNotice("Tayi is loading its published transport network. Please try again shortly.");
-    else if (networkState === "empty") setNotice("No approved stops or route connections have been published yet. Check back after the admin adds transport data.");
-    else if (networkState === "error") setNotice("Tayi could not connect to the transport database. Please refresh and try again.");
-    else if (!origin || !destination) setNotice("Choose a recognised place from the suggestions.");
-    else if (origin.id === destination.id) setNotice("Choose two different places for your journey.");
-    else { setNotice(""); setTab("trip"); }
+    setTab("trip");
   }
 
   function swap() { setFrom(to); setTo(from); setSearched(false); setSelected(null); }
@@ -171,21 +256,33 @@ export default function App() {
 
     <main className="main-content">
       {tab === "trip" && !selected && !searched && <>
-        <section className="hero">
-          <div className="hero-copy"><div className="eyebrow"><i /> YOUR CITY, YOUR WAY</div><h1>Where you<br /><em>dey go?</em></h1><p>Find a way there with buses, keke and the everyday routes people use.</p></div>
-          <div className="hero-art" aria-hidden="true"><div className="art-sun" /><div className="art-route" /><div className="art-route route-two" /><div className="art-pin"><MapPin size={24} /></div><div className="art-bus"><Bus size={40} /></div><i className="art-dot dot-one" /><i className="art-dot dot-two" /></div>
-        </section>
-
         <section className="search-panel">
-          <div className="data-note live-guide-note"><Info size={17} /><span>Information in this guide is maintained live by Tayi and may change. Fares and travel conditions can vary, so please confirm before boarding.</span></div>
           <div className="search-heading"><div><span className="section-kicker">START A JOURNEY</span><h2>Where are you heading?</h2></div><span className="step-count">01 <small>/ 02</small></span></div>
           <form onSubmit={search}>
             <div className="location-fields">
-              <div className="field-stack"><label htmlFor="from">FROM</label><div className="location-input"><i className="location-bullet start" /><input id="from" list="tayi-places" value={from} onChange={(e) => setFrom(e.target.value)} placeholder="Enter your starting point" /></div><div className="field-subtext"><Navigation size={13} /><button type="button" onClick={useMyLocation}>Use my location</button><span>or type a nearby place</span></div></div>
+              <LocationAutocomplete
+                id="from"
+                label="FROM"
+                value={from}
+                stops={activeStops}
+                placeholder="Enter your starting point"
+                leading={<i className="location-bullet start" />}
+                helper={<><Navigation size={13} /><button type="button" onClick={useMyLocation}>Use my location</button><span>or type a nearby place</span></>}
+                onChange={setFrom}
+                onSelect={(stop) => { setFrom(stop.name); setNotice(""); }}
+              />
               <button type="button" className="swap-button" onClick={swap} aria-label="Swap places"><ArrowUpDown size={17} /></button>
-              <div className="field-stack"><label htmlFor="to">TO</label><div className="location-input"><i className="location-bullet end" /><input id="to" list="tayi-places" value={to} onChange={(e) => setTo(e.target.value)} placeholder="Where do you want to go?" /></div><div className="field-subtext"><MapPin size={13} /><span>School, market, hospital or landmark</span></div></div>
+              <LocationAutocomplete
+                id="to"
+                label="TO"
+                value={to}
+                stops={activeStops}
+                placeholder="Where do you want to go?"
+                leading={<i className="location-bullet end" />}
+                onChange={setTo}
+                onSelect={(stop) => { setTo(stop.name); setNotice(""); }}
+              />
             </div>
-            <datalist id="tayi-places">{activeStops.flatMap((stop) => [stop.name, ...stop.aliases]).map((label) => <option key={label} value={label} />)}</datalist>
             <button className="primary-button search-button" type="submit"><Search size={18} /> Find my route <ArrowRight size={17} /></button>
           </form>
           {networkState === "loading" && <div className="inline-notice"><Info size={15} />Loading places, stops, routes and fares from Tayi's live guide…</div>}
@@ -202,7 +299,13 @@ export default function App() {
           <div className="category-grid">{activeCategories.map((category) => <button className="category-card" key={category.label} onClick={() => { setTo(category.examples[0]); setNotice(category.examples[0] + " selected. Press Find my route to continue."); }}><span>{category.icon}</span><strong>{category.label}</strong><small>{category.examples[0]}</small></button>)}</div>
         </section>}
 
+        <section className="hero">
+          <div className="hero-copy"><div className="eyebrow"><i /> YOUR CITY, YOUR WAY</div><h1>Where you<br /><em>dey go?</em></h1><p>Find a way there with buses, keke and the everyday routes people use.</p></div>
+          <div className="hero-art" aria-hidden="true"><div className="art-sun" /><div className="art-route" /><div className="art-route route-two" /><div className="art-pin"><MapPin size={24} /></div><div className="art-bus"><Bus size={40} /></div><i className="art-dot dot-one" /><i className="art-dot dot-two" /></div>
+        </section>
+
         <section className="how-card"><span className="how-icon"><ShieldCheck size={21} /></span><div><strong>Travel with the latest guide</strong><p>{networkState === "error" ? "Live transport information is temporarily unavailable. Please try again later." : networkState === "empty" ? "We are adding more approved stops and connections. Check back as the guide expands." : "Use Tayi's live route guide to find your way. Fares and travel conditions may change; confirm details with transport operators before setting off."}</p></div><ArrowRight size={17} /></section>
+        <div className="data-note live-guide-note"><Info size={17} /><span>Information in this guide is maintained live by Tayi and may change. Fares and travel conditions can vary, so please confirm before boarding.</span></div>
       </>}
 
       {tab === "trip" && searched && !selected && <section className="results-view">
@@ -274,6 +377,93 @@ export default function App() {
         <button className="primary-button full-button" type="submit"><Check size={17} /> Save fare report</button>
       </form>
     </div></div>}
+  </div>;
+}
+
+function LocationAutocomplete({
+  id,
+  label,
+  value,
+  stops,
+  placeholder,
+  leading,
+  helper,
+  onChange,
+  onSelect
+}: {
+  id: string;
+  label: string;
+  value: string;
+  stops: Stop[];
+  placeholder: string;
+  leading: ReactNode;
+  helper?: ReactNode;
+  onChange: (value: string) => void;
+  onSelect: (stop: Stop) => void;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
+  const suggestions = useMemo(() => getLocationSuggestions(stops, value), [stops, value]);
+  const showDropdown = isOpen && value.trim().length >= 2;
+
+  function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === "ArrowDown" && suggestions.length) {
+      event.preventDefault();
+      setIsOpen(true);
+      setActiveIndex((current) => Math.min(current < 0 ? 0 : current + 1, suggestions.length - 1));
+    } else if (event.key === "ArrowUp" && suggestions.length) {
+      event.preventDefault();
+      setIsOpen(true);
+      setActiveIndex((current) => Math.max(current < 0 ? 0 : current - 1, 0));
+    } else if (event.key === "Enter" && showDropdown && suggestions.length) {
+      event.preventDefault();
+      onSelect(suggestions[activeIndex >= 0 ? Math.min(activeIndex, suggestions.length - 1) : 0].stop);
+      setIsOpen(false);
+    } else if (event.key === "Escape") {
+      setIsOpen(false);
+    }
+  }
+
+  return <div className="field-stack location-autocomplete" onBlur={(event) => {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setIsOpen(false);
+  }}>
+    <label htmlFor={id}>{label}</label>
+    <div className="location-input">
+      {leading}
+      <input
+        id={id}
+        role="combobox"
+        aria-autocomplete="list"
+        aria-expanded={showDropdown && suggestions.length > 0}
+        aria-controls={`${id}-suggestions`}
+        aria-activedescendant={showDropdown && activeIndex >= 0 && suggestions[activeIndex] ? `${id}-option-${suggestions[activeIndex].stop.id}` : undefined}
+        autoComplete="off"
+        value={value}
+        onFocus={() => setIsOpen(true)}
+        onChange={(event) => { onChange(event.target.value); setActiveIndex(-1); setIsOpen(true); }}
+        onKeyDown={handleKeyDown}
+        placeholder={placeholder}
+      />
+    </div>
+    {showDropdown && <div className="location-suggestions" id={`${id}-suggestions`} role="listbox">
+      {suggestions.length ? suggestions.map((suggestion, index) => (
+        <button
+          type="button"
+          role="option"
+          aria-selected={index === activeIndex}
+          id={`${id}-option-${suggestion.stop.id}`}
+          className={index === activeIndex ? "location-suggestion active" : "location-suggestion"}
+          key={suggestion.stop.id}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => { onSelect(suggestion.stop); setIsOpen(false); }}
+        >
+          <span className="suggestion-pin"><MapPin size={15} /></span>
+          <span className="suggestion-copy"><strong>{suggestion.stop.name}</strong><small>{suggestion.stop.area || suggestion.matchedLabel}</small></span>
+          <span className="suggestion-match">{suggestion.matchedLabel !== suggestion.stop.name ? "Also known as " + suggestion.matchedLabel : "Select"}</span>
+        </button>
+      )) : <div className="location-no-match">No close matches yet. Try another spelling or a nearby landmark.</div>}
+    </div>}
+    <div className="field-subtext">{helper ?? (id === "from" ? <><Navigation size={13} /><span>Start typing, then select your location</span></> : <><MapPin size={13} /><span>Search a stop, landmark, school or market</span></>)}</div>
   </div>;
 }
 

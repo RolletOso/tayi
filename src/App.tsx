@@ -6,7 +6,6 @@ import { findTrips, rankTrips } from "./routing";
 import type { Stop, Trip, VehicleType } from "./types";
 
 type Tab = "trip" | "fares";
-const tripStyles = ["Cheapest", "Fastest", "Fewest changes", "Easiest for visitors", "Better at night"];
 
 function formatNaira(value: number): string {
   return "₦" + Math.round(value).toLocaleString("en-NG");
@@ -107,7 +106,6 @@ function formatConfirmedDate(value: string): string {
 export default function App() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
-  const [style, setStyle] = useState("Cheapest");
   const [tab, setTab] = useState<Tab>("trip");
   const [searched, setSearched] = useState(false);
   const [selected, setSelected] = useState<Trip | null>(null);
@@ -158,8 +156,8 @@ export default function App() {
   const origin = resolveAvailableStop(activeStops, from);
   const destination = resolveAvailableStop(activeStops, to);
   const trips = useMemo(
-    () => origin && destination ? rankTrips(findTrips(origin.id, destination.id, activeLegs), style) : [],
-    [origin?.id, destination?.id, style, activeLegs]
+    () => origin && destination ? rankTrips(findTrips(origin.id, destination.id, activeLegs), "Cheapest") : [],
+    [origin?.id, destination?.id, activeLegs]
   );
 
   function search(event: FormEvent) {
@@ -305,7 +303,7 @@ export default function App() {
         </section>
 
         <section className="how-card"><span className="how-icon"><ShieldCheck size={21} /></span><div><strong>Travel with the latest guide</strong><p>{networkState === "error" ? "Live transport information is temporarily unavailable. Please try again later." : networkState === "empty" ? "We are adding more approved stops and connections. Check back as the guide expands." : "Use Tayi's live route guide to find your way. Fares and travel conditions may change; confirm details with transport operators before setting off."}</p></div><ArrowRight size={17} /></section>
-        <div className="data-note live-guide-note"><Info size={17} /><span>Information in this guide is maintained live by Tayi and may change. Fares and travel conditions can vary, so please confirm before boarding.</span></div>
+        <div className="data-note live-guide-note"><Info size={17} /><span>Information in this guide is maintained live by Likwid Digital and may change. Fares and travel conditions can vary, so please confirm before boarding.</span></div>
       </>}
 
       {tab === "trip" && searched && !selected && <section className="results-view">
@@ -313,8 +311,7 @@ export default function App() {
         <span className="section-kicker">ROUTE SEARCH</span><h1 className="result-header">{from} <span>to</span> {to}</h1>
         {!origin || !destination ? <Empty title={networkState === "empty" ? "Transport routes are being added" : "Choose a known place"} text={networkState === "empty" ? "There are currently no approved transport stops or route connections in the live database. Please check again after the Tayi admin publishes the first routes." : networkState === "error" ? "The live transport network could not be loaded. Refresh the page and try again." : "Choose a place from the suggestions."} />
           : trips.length === 0 ? <Empty title="No mapped connection yet" text="There is no approved route connecting these places yet. Check another pair of stops or ask the Tayi admin to add this connection." />
-          : <><div className="style-picker"><div><SlidersHorizontal size={16} /><strong>Choose your trip style</strong></div><div className="style-options">{tripStyles.map((item) => <button key={item} className={style === item ? "active" : ""} onClick={() => setStyle(item)}>{item}</button>)}</div></div>
-            <div className="routes-list">{trips.map((trip, index) => <button className="route-option" key={trip.id} onClick={() => setSelected(trip)}>
+          : <><div className="routes-list">{trips.map((trip, index) => <button className="route-option" key={trip.id} onClick={() => setSelected(trip)}>
               <div className="route-option-top"><span className="route-tag">{index === 0 ? "Suggested route" : "Alternative route"}</span><span className="route-option-time"><Clock3 size={14} /> {formatMinutes(trip.minutes)}</span></div>
               <div className="route-path">{trip.legs.map((leg, i) => <span key={leg.id + i}>{activeStops.find((s) => s.id === leg.start)?.name}{i < trip.legs.length - 1 && <i> → </i>}</span>)}<i> → </i><strong>{to}</strong></div>
               <div className="route-option-bottom"><span>{trip.legs.map((leg) => leg.vehicle).join(" · ")}</span><strong>{trip.unpricedCount ? (trip.pricedFare[0] ? "Partial fare" : "Fare not published") : formatNaira(trip.pricedFare[0]) + "–" + formatNaira(trip.pricedFare[1])}</strong><ArrowRight size={16} /></div>
@@ -349,7 +346,6 @@ export default function App() {
             </div>
           </article>;
         })}</div>
-        <div className="end-point"><span className="end-icon"><MapPin size={17} /></span><div><strong>You have arrived</strong><p>{to}</p></div></div>
         <div className="route-feedback"><strong>Did these directions help?</strong><div><button onClick={() => setNotice("Thanks for your feedback.")}>Yes, helpful</button><button onClick={() => setNotice("Thanks. We will use this feedback to improve route details.")}>Needs improvement</button></div></div>
         {notice && <div className="inline-notice"><Info size={15} />{notice}<button onClick={() => setNotice("")}><X size={14} /></button></div>}
       </section>}
@@ -368,8 +364,6 @@ export default function App() {
     <footer className="desktop-footer">
       <p className="footer-motto">Tayi helps you navigate local transport. <span>People move better when local knowledge is shared.</span></p>
       <p><strong>Designed by Rollet Oso.</strong> Managed by <strong>Likwid Digital.</strong> © 2026.</p>
-      <p className="footer-open-source">Tayi is open source. You are welcome to fork the code, improve it and build a better version. Please retain the project licence and acknowledge Rollet Oso as the original idea creator.</p>
-      <a href="https://github.com/RolletOso/tayi" target="_blank" rel="noreferrer">View the open-source code on GitHub</a>
     </footer>
 
     {reportFor && currentReportLeg && <div className="modal-backdrop" onClick={() => setReportFor(null)}><div className="report-modal" onClick={(event) => event.stopPropagation()}>

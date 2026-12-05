@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, ArrowUpDown, Bus, Check, Clock3, Compass, Info, MapPin, Navigation, Plus, Search, ShieldCheck, SlidersHorizontal, X } from "lucide-react";
 import { fetchLiveNetwork, type LiveNetwork } from "./liveData";
 import { supabase } from "./supabaseClient";
@@ -13,7 +13,8 @@ function formatNaira(value: number): string {
 }
 
 function normalizeLocation(value: string): string {
-  return value.toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g, "")
+  return value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
     .replace(/[^a-z0-9\\s]/g, " ").replace(/\\s+/g, " ").trim();
 }
 
@@ -388,7 +389,7 @@ function LocationAutocomplete({
   const suggestions = useMemo(() => getLocationSuggestions(stops, value), [stops, value]);
   const showDropdown = isOpen && value.trim().length >= 2;
 
-  function handleKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
+  function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.key === "ArrowDown" && suggestions.length) {
       event.preventDefault();
       setIsOpen(true);

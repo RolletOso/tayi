@@ -6,9 +6,9 @@
 
 ## Current build
 
-This first working version starts with a Port Harcourt demonstration network. It includes landmark/place search with common aliases, multi-leg route discovery over a stop graph, route instructions, four vehicle categories, fare estimates for priced legs, visible missing-price legs, a fare checker, a quick fare-report form and locally saved trips.
+The rider planner loads approved places, aliases, stops, route connections, vehicle types and fares directly from Supabase. It resolves familiar place names to linked transport stops, finds multi-leg journeys, displays route instructions, and shows when a fare or travel time is not yet published. Community fare submissions are sent to the database as pending reports for admin review.
 
-**Important:** The Port Harcourt routes, journey times and fare values currently included in the app are sample placeholders and have not been field-verified. Do not rely on them as current fares or verified travel advice.
+When the Supabase environment variables are not configured, the app uses the original Port Harcourt demonstration network and labels it as sample data. Those sample routes, times and fares have not been field-verified and must not be relied on as current fares or verified travel advice.
 
 ## Run locally
 

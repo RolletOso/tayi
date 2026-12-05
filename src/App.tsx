@@ -142,7 +142,7 @@ export default function App() {
       setReportFor(null);
       setAmount("");
       setNote("");
-      setNotice("Thanks. Your fare report has been sent to Tayi for review. It will only appear publicly after approval.");
+      setNotice("Thanks. Your report is in Tayi's review queue. An admin will check it and update the public guide where appropriate.");
       return;
     }
 
@@ -188,8 +188,8 @@ export default function App() {
             <datalist id="tayi-places">{activeStops.flatMap((stop) => [stop.name, ...stop.aliases]).map((label) => <option key={label} value={label} />)}</datalist>
             <button className="primary-button search-button" type="submit"><Search size={18} /> Find my route <ArrowRight size={17} /></button>
           </form>
-          {networkState === "loading" && <div className="inline-notice"><Info size={15} />Loading approved places, stops, routes and fares from Tayi…</div>}
-          {networkState === "empty" && <div className="inline-notice"><Info size={15} />Tayi's live database does not have approved transport stops and route connections yet. Add and approve them in Admin to make journeys searchable.</div>}
+          {networkState === "loading" && <div className="inline-notice"><Info size={15} />Loading places, stops, routes and fares from Tayi's live guide…</div>}
+          {networkState === "empty" && <div className="inline-notice"><Info size={15} />There are no approved transport stops or route connections in the live guide yet. Add and approve them in Admin to make journeys searchable.</div>}
           {networkState === "error" && <div className="inline-notice"><Info size={15} />The live transport database could not be reached. Refresh the page or try again later. No sample data is shown.</div>}
           {notice && <div className="inline-notice"><Info size={15} />{notice}<button onClick={() => setNotice("")} aria-label="Dismiss"><X size={14} /></button></div>}
         </section>
@@ -270,7 +270,7 @@ export default function App() {
       <form onSubmit={submitReport}><label>Vehicle type</label><select value={vehicle} onChange={(e) => setVehicle(e.target.value as VehicleType)}>{Object.keys(activeVehicleInfo).map((item) => <option key={item} value={item}>{item}</option>)}</select>
         <label>How much did you pay? (₦)</label><input type="number" min="1" step="10" required value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="e.g. 300" />
         <label>Extra detail (optional)</label><textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="Time of day, direction or anything useful…" rows={3} />
-        <div className="modal-note"><Info size={15} />Your report is sent to Tayi for admin review. It will not change the public fare until approved.</div>
+        <div className="modal-note"><Info size={15} />Your report goes to Tayi's review queue. The admin checks it and updates the public fare where appropriate.</div>
         <button className="primary-button full-button" type="submit"><Check size={17} /> Save fare report</button>
       </form>
     </div></div>}

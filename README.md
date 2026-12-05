@@ -8,7 +8,7 @@
 
 The rider planner loads approved places, aliases, stops, route connections, vehicle types and fares directly from Supabase. It resolves familiar place names to linked transport stops, finds multi-leg journeys, displays route instructions, and shows when a fare or travel time is not yet published. Community fare submissions are sent to the database as pending reports for admin review.
 
-When the Supabase environment variables are not configured, the app uses the original Port Harcourt demonstration network and labels it as sample data. Those sample routes, times and fares have not been field-verified and must not be relied on as current fares or verified travel advice.
+The rider app uses the live Supabase transport dataset only. If the database cannot be reached, it displays a connection message instead of falling back to demonstration routes. Saved trips are not part of the product. The initial Port Harcourt guide was seeded from the project's starter route information; it is editable and should be checked by local users because routes, journey times and fares may change.
 
 ## Run locally
 
@@ -42,6 +42,8 @@ A secure admin control panel is available at \`/admin\`. See [ADMIN-SETUP.md](AD
 - Search places and landmarks, not only stop names.
 - Route search must not depend on every fare being known.
 - A missing fare is different from a missing connection.
+- Route times and fares are guide information and may change; riders should confirm before boarding.
+- No saved-trip or social account features are required for the rider journey flow.
 - Community reports stay pending until approved.
 - Never show exact addresses or raw coordinates to riders.
 - Keep city datasets separate from app logic.

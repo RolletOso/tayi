@@ -22,6 +22,10 @@ const sections: { id: Section; label: string; table?: string }[] = [
 const categories = ["market", "school", "hospital", "transport_hub", "mall", "hotel", "other"];
 const fareTypes = [{ value: "shared_seat", label: "Shared seat" }, { value: "charter", label: "Charter" }];
 
+function isTrycycleVehicle(name: string): boolean {
+  return /tricycle|trycycle|keke/i.test(name);
+}
+
 export default function Admin() {
   const [session, setSession] = useState<Session | null>(null);
   const [access, setAccess] = useState<"checking" | "allowed" | "denied">("checking");
@@ -36,7 +40,7 @@ export default function Admin() {
   const [vehicles, setVehicles] = useState<Record<string, any>[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [form, setForm] = useState<Record<string, string>>({ is_approved: "true", currency: "NGN", fare_type: "shared_seat" });
+  const [form, setForm] = useState<Record<string, string>>({ is_approved: "true", trycycle_allowed: "true", currency: "NGN", fare_type: "shared_seat" });
   const [editingId, setEditingId] = useState<string | null>(null);
   const [filter, setFilter] = useState("");
 
@@ -77,7 +81,7 @@ export default function Admin() {
         db.from("vehicle_types").select("id,name,min_capacity,max_capacity,sort_order").order("sort_order"),
         db.from("places").select("id,name,category,area,is_approved").order("name"),
         db.from("stops").select("id,name,area,boarding_hint,is_approved").order("name"),
-        db.from("legs").select("id,from_stop_id,to_stop_id,vehicle_type_id,heading,is_approved").order("created_at", { ascending: false })
+        db.from("legs").select("id,from_stop_id,to_stop_id,vehicle_type_id,heading,is_approved,trycycle_allowed").order("created_at", { ascending: false })
       ]);
       for (const result of [vehicleResult, placeResult, stopResult, legResult]) if (result.error) throw result.error;
       setVehicles(vehicleResult.data || []);
@@ -121,7 +125,7 @@ export default function Admin() {
 
   function startNew() {
     setEditingId(null);
-    setForm({ is_approved: "true", currency: "NGN", fare_type: "shared_seat" });
+    setForm({ is_approved: "true", trycycle_allowed: "true", currency: "NGN", fare_type: "shared_seat" });
     setMessage("");
   }
 
@@ -177,6 +181,9 @@ export default function Admin() {
       { name: "from_stop_id", label: "From stop", type: "select", options: stopOptions, required: true },
       { name: "to_stop_id", label: "To stop", type: "select", options: stopOptions, required: true },
       { name: "vehicle_type_id", label: "Vehicle type", type: "select", options: vehicleOptions, required: true },
+      ...(isTrycycleVehicle(vehicles.find(item => String(item.id) === form.vehicle_type_id)?.name || "")
+        ? [{ name: "trycycle_allowed", label: "Trycycle service is allowed on this route", type: "checkbox" as const }]
+        : []),
       { name: "heading", label: "Vehicle destination sign / heading" },
       { name: "min_minutes", label: "Minimum travel minutes", type: "number" },
       { name: "max_minutes", label: "Maximum travel minutes", type: "number" },
@@ -214,6 +221,10 @@ export default function Admin() {
       const numericFields = ["min_capacity", "max_capacity", "sort_order", "latitude", "longitude", "walking_minutes", "min_minutes", "max_minutes", "distance_km", "min_amount", "max_amount"];
       for (const field of numericFields) if (field in payload) payload[field] = payload[field] === "" ? null : Number(payload[field]);
       if ("is_approved" in payload) payload.is_approved = payload.is_approved === "true";
+      if (section === "legs") {
+        const selectedVehicle = vehicles.find(item => String(item.id) === String(payload.vehicle_type_id))?.name || "";
+        payload.trycycle_allowed = isTrycycleVehicle(selectedVehicle) ? payload.trycycle_allowed !== "false" : true;
+      }
       for (const [field, value] of Object.entries(payload)) if (value === "") payload[field] = null;
 
       let recordId = editingId;
@@ -295,7 +306,11 @@ export default function Admin() {
       const payload = row.payload && typeof row.payload === "object" ? JSON.stringify(row.payload) : String(row.payload || "");
       return [row.status, payload].filter(Boolean).join(" · ");
     }
-    if (section === "legs") return [row.heading, row.min_minutes != null ? row.min_minutes + "–" + row.max_minutes + " min" : "", row.is_approved ? "Approved" : "Pending"].filter(Boolean).join(" · ");
+    if (section === "legs") {
+      const vehicleName = vehicles.find(item => item.id === row.vehicle_type_id)?.name || "";
+      const trycycleStatus = isTrycycleVehicle(vehicleName) ? (row.trycycle_allowed === false ? "Trycycles banned" : "Trycycles allowed") : "";
+      return [row.heading, row.min_minutes != null ? row.min_minutes + "–" + row.max_minutes + " min" : "", trycycleStatus, row.is_approved ? "Approved" : "Pending"].filter(Boolean).join(" · ");
+    }
     if (section === "fares") return [row.fare_type, row.currency, row.is_approved ? "Approved" : "Pending"].filter(Boolean).join(" · ");
     if ("is_approved" in row) return row.is_approved ? "Approved · Visible to riders" : "Pending approval · Hidden from riders";
     return "";

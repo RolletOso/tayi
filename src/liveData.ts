@@ -12,6 +12,10 @@ export type LiveNetwork = {
 
 type Row = Record<string, any>;
 
+function isTrycycleVehicle(name: string): boolean {
+  return /tricycle|trycycle|keke/i.test(name);
+}
+
 function requiredResult<T extends { data: any; error: any }>(result: T, label: string) {
   if (result.error) throw new Error(`Could not load ${label}: ${result.error.message}`);
   return (result.data || []) as Row[];
@@ -29,7 +33,7 @@ export async function fetchLiveNetwork(db: SupabaseClient): Promise<LiveNetwork>
       db.from("place_stops").select("place_id,stop_id,walking_minutes"),
       db.from("stops").select("id,name,area,boarding_hint").eq("is_approved", true).order("name"),
       db.from("vehicle_types").select("id,name,min_capacity,max_capacity,sort_order").order("sort_order"),
-      db.from("legs").select("id,from_stop_id,to_stop_id,vehicle_type_id,heading,landmarks,min_minutes,max_minutes")
+      db.from("legs").select("id,from_stop_id,to_stop_id,vehicle_type_id,heading,landmarks,min_minutes,max_minutes,trycycle_allowed")
         .eq("is_approved", true),
       db.from("fares").select("id,leg_id,vehicle_type_id,fare_type,min_amount,max_amount,currency,last_confirmed_at")
         .eq("is_approved", true)
@@ -93,6 +97,9 @@ export async function fetchLiveNetwork(db: SupabaseClient): Promise<LiveNetwork>
     const to = stopsById.get(String(row.to_stop_id));
     const vehicle = vehiclesById.get(String(row.vehicle_type_id));
     if (!from || !to || !vehicle) return [];
+    // A route ban affects only the Keke / tricycle connection, not other
+    // vehicle types that may serve the same pair of stops.
+    if (isTrycycleVehicle(vehicle) && row.trycycle_allowed === false) return [];
 
     const candidates = faresByLegAndVehicle.get(`${row.id}:${row.vehicle_type_id}`) || [];
     // Rider-facing route estimates are for shared-seat transport. Do not

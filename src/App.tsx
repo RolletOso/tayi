@@ -16,7 +16,7 @@ function readSaved<T>(key: string, fallback: T): T {
 }
 
 function resolveAvailableStop(availableStops: Stop[], value: string): Stop | undefined {
-  const query = value.trim().toLowerCase().replace(/\\s+/g, " ");
+  const query = value.trim().toLowerCase().replace(/\s+/g, " ");
   if (!query) return undefined;
   return availableStops.find((stop) =>
     [stop.name, ...stop.aliases].some((label) => label.toLowerCase() === query)

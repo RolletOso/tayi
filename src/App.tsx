@@ -257,7 +257,7 @@ export default function App() {
     <main className="main-content">
       {tab === "trip" && !selected && !searched && <>
         <section className="search-panel">
-          <div className="search-heading"><div><span className="section-kicker">START A JOURNEY</span><h2>Where are you heading?</h2></div><span className="step-count">01 <small>/ 02</small></span></div>
+          <div className="search-heading"><div><span className="section-kicker">START A JOURNEY</span><h2>Where are you heading?</h2></div></div>
           <form onSubmit={search}>
             <div className="location-fields">
               <LocationAutocomplete
@@ -271,7 +271,7 @@ export default function App() {
                 onChange={setFrom}
                 onSelect={(stop) => { setFrom(stop.name); setNotice(""); }}
               />
-              <button type="button" className="swap-button" onClick={swap} aria-label="Swap places"><ArrowUpDown size={17} /></button>
+              <button type="button" className="swap-button" onClick={swap} aria-label="Swap starting point and destination" title="Swap locations"><ArrowUpDown size={18} /></button>
               <LocationAutocomplete
                 id="to"
                 label="TO"
@@ -365,7 +365,12 @@ export default function App() {
       <button className={tab === "trip" ? "selected" : ""} onClick={() => { setTab("trip"); setSelected(null); setSearched(false); }}><Compass size={19} /><span>Journey</span></button>
       <button className={tab === "fares" ? "selected" : ""} onClick={() => { setTab("fares"); setSelected(null); }}><SlidersHorizontal size={19} /><span>Fare check</span></button>
     </footer>
-    <div className="desktop-footer">Tayi helps you navigate local transport. <span>People move better when local knowledge is shared.</span></div>
+    <footer className="desktop-footer">
+      <p className="footer-motto">Tayi helps you navigate local transport. <span>People move better when local knowledge is shared.</span></p>
+      <p><strong>Designed by Rollet Oso.</strong> Managed by <strong>Likwid Digital.</strong> © 2026.</p>
+      <p className="footer-open-source">Tayi is open source. You are welcome to fork the code, improve it and build a better version. Please retain the project licence and acknowledge Rollet Oso as the original idea creator.</p>
+      <a href="https://github.com/RolletOso/tayi" target="_blank" rel="noreferrer">View the open-source code on GitHub</a>
+    </footer>
 
     {reportFor && currentReportLeg && <div className="modal-backdrop" onClick={() => setReportFor(null)}><div className="report-modal" onClick={(event) => event.stopPropagation()}>
       <div className="modal-head"><div><span className="section-kicker">HELP IMPROVE TAYI</span><h2>Report a fare</h2></div><button onClick={() => setReportFor(null)} aria-label="Close"><X size={19} /></button></div>

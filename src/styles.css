@@ -41,3 +41,110 @@
 .live-guide-note{margin:20px 0 12px}
 .hero{margin:28px 0 0}
 }
+
+
+/* Readability and control alignment refinements */
+.search-panel{padding:32px 34px 30px}
+.search-heading h2,.section-heading h2,.timeline-heading h2{font-size:22px}
+.section-kicker,.eyebrow{font-size:12px}
+.field-stack label,.report-modal label{font-size:12px}
+.location-input{height:58px}
+.location-input input{font-size:16px}
+.location-input input::placeholder{font-size:14px}
+.field-subtext{font-size:13px;height:auto;min-height:22px}
+.field-subtext button{font-size:13px}
+.location-fields{grid-template-columns:minmax(0,1fr) 48px minmax(0,1fr);align-items:start;gap:14px}
+.swap-button{align-self:start;margin-top:27px;width:44px;height:44px;border-radius:12px;transform:none}
+.primary-button{font-size:15px}
+.search-button{min-height:54px}
+.inline-notice{font-size:14px;line-height:1.5}
+.live-label{font-size:12px}
+.city-label{font-size:13px}
+.popular-place{font-size:14px;min-height:60px}
+.popular-icon{width:36px;height:36px;font-size:19px}
+.muted-small{font-size:13px}
+.category-card strong{font-size:13px}
+.category-card small{font-size:12px}
+.category-card span{font-size:23px}
+.how-card strong{font-size:14px}
+.how-card p{font-size:13px;line-height:1.65}
+.desktop-footer{display:block;max-width:960px;margin:22px auto 0;padding:25px 24px 30px;text-align:center;color:#718295;font-size:13px;line-height:1.65}
+.desktop-footer p{margin:7px 0}
+.desktop-footer .footer-motto{font-size:14px;color:#526d82}
+.desktop-footer .footer-motto span{display:block;margin:3px 0 0;color:#718295}
+.desktop-footer .footer-open-source{max-width:760px;margin:10px auto;color:#718295}
+.desktop-footer a{display:inline-block;margin-top:5px;color:var(--blue);font-weight:750;text-decoration:none}
+.desktop-footer a:hover{text-decoration:underline}
+.results-view .section-kicker,.subpage .section-kicker{font-size:12px}
+.result-title-row h1,.result-header{font-size:clamp(30px,4vw,43px)}
+.route-option-time,.route-tag{font-size:12px}
+.route-option-bottom{font-size:13px}
+.route-option-bottom strong{font-size:14px}
+.route-path{font-size:15px}
+.journey-summary strong{font-size:16px}
+.journey-summary small{font-size:12px}
+.leg-main h3{font-size:18px}
+.instruction{font-size:13px}
+.landmark-line{font-size:12px}
+.fare-value{font-size:17px}
+.leg-bottom small{font-size:11px}
+.contribute-button{font-size:12px;padding:9px 12px}
+.end-point strong{font-size:14px}
+.end-point p{font-size:13px}
+.route-feedback strong{font-size:14px}
+.route-feedback button{font-size:12px}
+.subpage h1{font-size:44px}
+.subpage-intro{font-size:15px}
+.data-note{font-size:13px;line-height:1.6}
+.fare-row>div:first-child strong{font-size:14px}
+.fare-row small{font-size:12px}
+.fare-row-price strong{font-size:14px}
+.empty-card h3{font-size:19px}
+.empty-card p{font-size:14px;line-height:1.65}
+.style-picker>div:first-child{font-size:14px}
+.style-options button{font-size:12px}
+.report-modal label{font-size:12px}
+.report-modal input,.report-modal select,.report-modal textarea{font-size:14px}
+.modal-note{font-size:12px}
+.modal-head h2{font-size:24px}
+.modal-route{font-size:14px}
+
+@media(max-width:760px){
+  .main-content{padding:0 14px}
+  .search-panel{padding:23px 16px 21px}
+  .search-heading h2,.section-heading h2{font-size:20px}
+  .location-fields{grid-template-columns:minmax(0,1fr) 48px;gap:4px 8px;align-items:start;margin-top:20px}
+  .field-stack:first-child{grid-column:1;grid-row:1}
+  .swap-button{grid-column:2;grid-row:1;align-self:start;margin-top:27px;width:44px;height:44px;border-radius:12px;transform:none}
+  .field-stack:last-child{grid-column:1/3;grid-row:2;margin-top:13px}
+  .location-input{height:54px}
+  .location-input input{font-size:16px}
+  .field-stack label{font-size:12px}
+  .field-subtext{font-size:12px;min-height:20px}
+  .field-subtext button{font-size:12px}
+  .search-button{font-size:15px;height:52px}
+  .popular-place{font-size:13px;min-height:54px}
+  .category-card strong{font-size:12px}
+  .category-card small{font-size:11px}
+  .how-card strong{font-size:14px}
+  .how-card p{font-size:12px}
+  .desktop-footer{display:block;padding:20px 18px 96px;font-size:12px;line-height:1.65}
+  .desktop-footer .footer-motto{font-size:13px}
+  .desktop-footer .footer-open-source{font-size:12px}
+  .live-label{font-size:10px}
+  .city-label{font-size:11px}
+  .route-option-time,.route-tag{font-size:11px}
+  .route-path{font-size:13px}
+  .route-option-bottom{font-size:11px}
+  .route-option-bottom strong{font-size:12px}
+  .instruction{font-size:12px}
+  .landmark-line{font-size:11px}
+  .fare-value{font-size:16px}
+  .leg-bottom small{font-size:10px}
+  .fare-row>div:first-child strong{font-size:12px}
+  .fare-row small{font-size:11px}
+  .fare-row-price strong{font-size:12px}
+  .subpage-intro{font-size:14px}
+  .data-note{font-size:12px}
+  .modal-note{font-size:11px}
+}

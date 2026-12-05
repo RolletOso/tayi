@@ -222,7 +222,7 @@ export default function App() {
 
       {tab === "trip" && selected && <section className="results-view">
         <button className="back-link" onClick={() => setSelected(null)}><ArrowLeft size={16} /> Back to routes</button>
-        <div className="result-title-row"><div><span className="section-kicker">YOUR JOURNEY</span><h1>{from} <span>to</span><br />{to}</h1></div><span className="sample-label"><i /> {sourceLabel}</span></div>
+        <div className="result-title-row"><div><span className="section-kicker">YOUR JOURNEY</span><h1>{from} <span>to</span><br />{to}</h1></div><span className="live-label"><i /> {sourceLabel}</span></div>
         <div className="journey-summary">
           <Summary icon={<Clock3 size={17} />} value={formatMinutes(selected.minutes)} label="Travel time" />
           <Summary icon={<Bus size={17} />} value={selected.legs.length + " rides"} label={selected.changes + " change" + (selected.changes === 1 ? "" : "s")} />

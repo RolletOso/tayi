@@ -246,7 +246,7 @@ export default function App() {
 
   return <div className="app-shell">
     <header className="topbar">
-      <button className="brand" onClick={() => { setTab("trip"); setSelected(null); }} aria-label="Tayi home">
+      <button className="brand" onClick={() => { setTab("trip"); setSearched(false); setSelected(null); }} aria-label="Go to Tayi homepage" title="Go to homepage">
         <span className="brand-mark"><Compass size={21} /></span><span>Tayi<span className="brand-dot">.</span></span>
       </button>
       <div className="topbar-right"><span className="city-label"><MapPin size={14} /> Port Harcourt</span><span className="live-label"><i /> {sourceLabel}</span></div>

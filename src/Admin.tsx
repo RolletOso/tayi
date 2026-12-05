@@ -208,6 +208,8 @@ export default function Admin() {
       delete payload.id;
       delete payload.created_at;
       if (section === "places") delete payload.aliases;
+      if (section !== "fares") { delete payload.currency; delete payload.fare_type; }
+      if (!["places", "stops", "legs", "fares"].includes(section)) delete payload.is_approved;
       if (section === "legs" && "landmarks" in payload) payload.landmarks = String(payload.landmarks || "").split(",").map(value => value.trim()).filter(Boolean);
       const numericFields = ["min_capacity", "max_capacity", "sort_order", "latitude", "longitude", "walking_minutes", "min_minutes", "max_minutes", "distance_km", "min_amount", "max_amount"];
       for (const field of numericFields) if (field in payload) payload[field] = payload[field] === "" ? null : Number(payload[field]);
@@ -217,6 +219,9 @@ export default function Admin() {
       let recordId = editingId;
       if (editingId) {
         const { error } = await db.from(table).update(payload).eq("id", editingId);
+        if (error) throw error;
+      } else if (section === "place_stops") {
+        const { error } = await db.from(table).insert(payload);
         if (error) throw error;
       } else {
         const { data, error } = await db.from(table).insert(payload).select("id").single();

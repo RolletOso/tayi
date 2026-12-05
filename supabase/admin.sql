@@ -38,7 +38,10 @@ begin
       table_name
     );
   end loop;
-end $$;
+end $;
+
+-- Remove the old exposed helper created by the first admin migration.
+drop function if exists public.is_tayi_admin();
 
 -- The dashboard performs reads, inserts, updates and deletes only while signed in.
 grant select, insert, update, delete on public.places, public.place_aliases,

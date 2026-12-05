@@ -249,6 +249,7 @@ export default function App() {
                 stops={activeStops}
                 placeholder="Enter your starting point"
                 leading={<i className="location-bullet start" />}
+                helper={<><Navigation size={13} /><button type="button" onClick={useMyLocation}>Use my location</button><span>or type a nearby place</span></>}
                 onChange={setFrom}
                 onSelect={(stop) => { setFrom(stop.name); setNotice(""); }}
               />
@@ -368,6 +369,7 @@ function LocationAutocomplete({
   stops,
   placeholder,
   leading,
+  helper,
   onChange,
   onSelect
 }: {
@@ -377,6 +379,7 @@ function LocationAutocomplete({
   stops: Stop[];
   placeholder: string;
   leading: ReactNode;
+  helper?: ReactNode;
   onChange: (value: string) => void;
   onSelect: (stop: Stop) => void;
 }) {
@@ -403,7 +406,9 @@ function LocationAutocomplete({
     }
   }
 
-  return <div className="field-stack location-autocomplete">
+  return <div className="field-stack location-autocomplete" onBlur={(event) => {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setIsOpen(false);
+  }}>
     <label htmlFor={id}>{label}</label>
     <div className="location-input">
       {leading}
@@ -417,7 +422,6 @@ function LocationAutocomplete({
         autoComplete="off"
         value={value}
         onFocus={() => setIsOpen(true)}
-        onBlur={() => setIsOpen(false)}
         onChange={(event) => { onChange(event.target.value); setActiveIndex(0); setIsOpen(true); }}
         onKeyDown={handleKeyDown}
         placeholder={placeholder}
@@ -441,7 +445,7 @@ function LocationAutocomplete({
         </button>
       )) : <div className="location-no-match">No close matches yet. Try another spelling or a nearby landmark.</div>}
     </div>}
-    <div className="field-subtext">{id === "from" ? <><Navigation size={13} /><span>Start typing, then select your location</span></> : <><MapPin size={13} /><span>Search a stop, landmark, school or market</span></>}</div>
+    <div className="field-subtext">{helper ?? (id === "from" ? <><Navigation size={13} /><span>Start typing, then select your location</span></> : <><MapPin size={13} /><span>Search a stop, landmark, school or market</span></>)}</div>
   </div>;
 }
 
